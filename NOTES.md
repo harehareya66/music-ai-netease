@@ -640,3 +640,12 @@ DSH 升级到 0.3.0-rc.2 后用户反馈「插件不兼容新版 dsh」。
 - **安装**：`npm pack` → `ncm-plugin-0.3.6.tgz`（298 KB），profile `packages/` + 依赖改为 `file:packages/ncm-plugin-0.3.6.tgz`，DSH 自带 node + pnpm `install --prefer-offline` 成功（上次的镜像问题已恢复），`node_modules/ncm-plugin` 为 0.3.6。随后 `set_bundle` 关→开热加载，13 个工具重新出现。
 - **实机验证**（0.3.0-rc.2，GUI `http://127.0.0.1:57610`）：侧栏「音乐」存在且可点开；面板正常加载，正在播放、账号 喝水去喝水 VIP、Hi-Res 无损、队列 500；点「悬浮歌词窗」DOM 挂件在新壳上正常浮字。
 - **升级后若侧栏又消失**：先到插件管理看 ncm-plugin 是否被停用；停用则重新启用，不必重装。
+
+## 35. 播放列表自己不停滚动（2026-12-15，0.3.7）
+
+用户报「播放列表会自己不停滚动」。根因不在滚动代码，而在**播放失败 → 自动跳下一首**的链条：DSH 0.3 桌面壳把凭据只挂在 `dsh-app://` 转发上，0.3.6 里 `streamOrigin()` 仍取壳给的 `streamBaseUrl`（`http://127.0.0.1:<port>`），裸请求无 cookie → 401 → `<audio>` error → `report(error)` → `player.move(1,{auto:true})` → 下一首，再 401……队列被一路跳穿，面板跟着当前行滚到底。
+
+- `lib/client.js` / `lib/panel.html`：`streamOrigin()` 回归同源（`return ''` / `return origin()`），音频也走 `dsh-app://` 转发带凭据。
+- `lib/state.js`：新增失败熔断——`MAX_CONSECUTIVE_FAILURES = 3`、60 秒内同曲只计一次；连续 3 首失败后 `playing=false`、`lastError='连续 N 首播放失败，已暂停自动跳歌：…'`，**不再自动跳**；手动 `play/next/jump` 或真正出声（`playing:true` 且 `position>0`）清零。
+- `lib/desktop-bridge.js`：桌面歌词窗不再直连宿主端口（同样 401），改由插件起随机 token 的环回桥提供 `/api/state`、`/api/lyric`、`/api/control`（play/pause/toggle/next/previous），`lib/index.js` 的 desktop.start 使用桥 URL。
+- 新增 `test/playback-failure.test.mjs`（5 例）与 `test/desktop-bridge.test.mjs`（2 例），全量 **91/91**。

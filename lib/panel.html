@@ -1179,16 +1179,16 @@
       }
 
       /**
-       * Origin that serves audio bytes. Under the desktop shell this page runs on
-       * the `dsh-app://` custom scheme, which Chromium cannot byte-range, so seeks
-       * restart the track; the shell publishes its HTTP origin on the parent
-       * window instead. Without one, relative URLs keep the page's own origin.
+       * Origin that serves audio bytes: always this page's own origin.
+       *
+       * DSH 0.3 desktop keeps its host credential in the main process and only
+       * attaches it to requests forwarded through `dsh-app://app/...`. The
+       * shell still publishes `streamBaseUrl` (http://127.0.0.1:port), but a
+       * bare request there has no cookie → 401 → audio error → the player
+       * auto-skips through the queue. Relative URLs keep the page's own
+       * origin (`dsh-app://app` in the shell) so the credential is attached.
        */
       function streamOrigin() {
-        try {
-          const base = window.parent?.__DSH_TRANSPORT__?.streamBaseUrl;
-          if (typeof base === 'string' && base) return new URL(base).origin;
-        } catch { /* a cross-origin parent, or a malformed base */ }
         return '';
       }
 
