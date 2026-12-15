@@ -627,3 +627,16 @@ P0 定案里「模型两套配置」是二创报「没有可用的模型」的�
 - 宽度 900 的预览页：岛高 129、顶边 vh-147；挂件默认底边 = vh-172+? → 不相交（实测 820 高时 y=498、底 626，岛顶 724）。
 - 桌面窗 5 行 26px：canvas 量得 320×178 CSS（此前固定 900×174 且 fit 失效），控制条贴底，截图 `desktop-lyrics-033.png`。
 - `node --test` 82/82；`node scripts/check-panel.mjs` 全过。
+
+## 34. 适配 DSH 0.3.0-rc.2（2026-12-15）
+
+DSH 升级到 0.3.0-rc.2 后用户反馈「插件不兼容新版 dsh」。
+
+- **先定位真因**：profile `desktop` 的 `dsh.profile.bundles` 里不再有 ncm-plugin（`plugin-operations/operations.jsonl` 在 10:10:45Z 记了一次 `enable:false`，版本 0.3.1），侧栏没有音乐入口；而 0.3.0-rc.2 的 host 契约实际仍兼容。重新 `set_bundle enabled:true` 后，Host 的 13 个工具、client 的侧栏 `sidebar.panellist#music` 与主槽 `main#music` 立刻恢复，打开面板可见账号、队列与播放（当前曲目在放）。
+- **补兼容声明**：`package.json` 增加 `engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"`（DSH 0.3 用 `engines.dsh` 判定兼容；此前只有 `engines.node`，没有声明兼容范围，插件管理页容易判成未声明/不兼容），版本 0.3.6。
+- **webServer 契约**：0.3 的 `webServer` 公开 `getOrigin()`（旧版是裸 `.port`）。`lib/index.js` 新增 `webOrigin(ctx)`：优先 `getOrigin()`，拿不到合法 http(s) 源时回退 `http://127.0.0.1:${port}`；`desktop.baseUrl` 与 `panelUrl()` 都走它。实测 `music_now_playing` 返回 `http://127.0.0.1:57610/music/panel`。
+- **踩坑**：曾把 client 的 `panelUrl()` 改成 `streamOrigin()`（`__DSH_TRANSPORT__.streamBaseUrl` 的源，给音频 seek 用的），结果 0.3.0-rc.2 壳里 iframe 变成另一个权威、面板整页 `forbidden`。已回退为文档源 `origin()`，并在注释里写明：面板 iframe 必须与壳同源才带得上会话，音频流源只用于音频字节。
+- **测试**：`test/plugin.test.mjs` 加两条——`engines.dsh` 声明存在、仅提供 `getOrigin()` 的假 webServer 下 `panelUrl` 跟随宿主源；全量 **84/84**；`node scripts/check-panel.mjs` 全过。
+- **安装**：`npm pack` → `ncm-plugin-0.3.6.tgz`（298 KB），profile `packages/` + 依赖改为 `file:packages/ncm-plugin-0.3.6.tgz`，DSH 自带 node + pnpm `install --prefer-offline` 成功（上次的镜像问题已恢复），`node_modules/ncm-plugin` 为 0.3.6。随后 `set_bundle` 关→开热加载，13 个工具重新出现。
+- **实机验证**（0.3.0-rc.2，GUI `http://127.0.0.1:57610`）：侧栏「音乐」存在且可点开；面板正常加载，正在播放、账号 喝水去喝水 VIP、Hi-Res 无损、队列 500；点「悬浮歌词窗」DOM 挂件在新壳上正常浮字。
+- **升级后若侧栏又消失**：先到插件管理看 ncm-plugin 是否被停用；停用则重新启用，不必重装。

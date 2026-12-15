@@ -1,6 +1,6 @@
 {
   "name": "ncm-plugin",
-  "version": "0.3.4",
+  "version": "0.3.6",
   "description": "DSH 的网易云音乐插件：播放器 + AI DJ，外加场景歌单、口味画像、听歌周报、歌词二创。基座 fork 自 @doitian/dsh-music@1.2.0（MIT）。",
   "keywords": [
     "dsh",
@@ -33,7 +33,8 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
   },
   "scripts": {
     "test": "node --test --test-isolation=none \"test/*.test.mjs\"",

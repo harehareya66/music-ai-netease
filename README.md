@@ -4,6 +4,8 @@ DSH 的网易云音乐插件：播放器 + 侧栏面板 + AI 对话控制，外�
 
 仓库：<https://github.com/harehareya66/music-ai-netease>
 
+**当前版本 0.3.6（2026-12-15）**：已适配并实机验证于 DSH 0.3.0-rc.2（engines.dsh: >=0.3.0-rc.2 <0.4.0-0）；升级 DSH 后若侧栏没有音乐，先在插件管理里确认 ncm-plugin 处于启用状态。
+
 **开工先读 [`HANDOFF.md`](./HANDOFF.md)**（交接 + 第一步做什么），执行口径看 [`PLAN.md`](./PLAN.md)（分层设计、目录、里程碑、验收）。
 
 ## 现状（2026-10-22）
