@@ -649,3 +649,11 @@ DSH 升级到 0.3.0-rc.2 后用户反馈「插件不兼容新版 dsh」。
 - `lib/state.js`：新增失败熔断——`MAX_CONSECUTIVE_FAILURES = 3`、60 秒内同曲只计一次；连续 3 首失败后 `playing=false`、`lastError='连续 N 首播放失败，已暂停自动跳歌：…'`，**不再自动跳**；手动 `play/next/jump` 或真正出声（`playing:true` 且 `position>0`）清零。
 - `lib/desktop-bridge.js`：桌面歌词窗不再直连宿主端口（同样 401），改由插件起随机 token 的环回桥提供 `/api/state`、`/api/lyric`、`/api/control`（play/pause/toggle/next/previous），`lib/index.js` 的 desktop.start 使用桥 URL。
 - 新增 `test/playback-failure.test.mjs`（5 例）与 `test/desktop-bridge.test.mjs`（2 例），全量 **91/91**。
+
+## 36. 悬浮歌词不显示 / 启动失败（2026-12-15 修复，0.3.8→0.3.9）
+
+### 症状与根因
+- 用户 19:13 重启 DSH 后说「悬浮歌词重启依旧不显示」。
+- 桌面歌词：设置页点「打开」看似成功但窗口不出现。根因在 `lib/router.js` 的 `POST /api/desktop-lyrics {action:'start'}`：0.3.7 把 `settings.desktop.start()` 改成 async 后这里**漏了 await**，`Promise` 被 `JSON.stringify` 成 `{}`，页面读不到 `running` 还误报「已打开」；同时旧版依赖旧的 `desktop-lyrics.json`（pid 23776 早已不在）导致状态显示也不一致。已改为 `await this.settings.desktop.start(...)`，`lib/index.js` 里桌面桥的端口/令牌由 `settings.desktop.start` 异步拿到后再启 Electron。
+- DSH 内挂件：`lib/client.js` 的 `mountLyricsWidget()` 中 `poll()`/`loadLyric()` 不检查 `res.ok`，且取歌词失败一次后 `trackId` 已经记下、**永不重试**，只能停在「正在取歌词…」；另外上次保存的 left/top 在窗口尺寸变化后可能把挂件留在屏幕外/顶栏下面，看起来像没出现。已改为：失败有可见中文提示（HTTP 状态/网络错误），每 4 秒自动重试，成功后才保持；打开时把保存的 left/top 夹回当前视口内。
+- 验证：`node --check lib/client.js` 通过；91/91 测试通过；临时独立脚本用真 `Player` + `createDesktopBridge` + `startDesktopLyrics` 启动 Electron 桌面窗成功（PID 53028）；DSH 0.3.0-rc.2 实机重载后 `悬浮歌词窗` 在壳内正常浮出当前歌词（透明 DOM 挂件）。
