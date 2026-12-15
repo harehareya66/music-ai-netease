@@ -49,7 +49,7 @@ function response() {
 }
 
 /** Mount the plugin in a temp data dir; returns the pieces the tests need. */
-function mount() {
+function mount(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ncm-smoke-'));
   const tools = [];
   const cleanups = [];
@@ -58,7 +58,9 @@ function mount() {
     logger: { info() {}, warn() {}, debug() {} },
     tools: { register: (spec) => tools.push(spec) },
     webServer: {
-      port: 12345,
+      // DSH 0.3 exposes getOrigin() and no longer promises a bare `port`;
+      // older hosts only had `port`. Tests cover both shapes.
+      ...(options.origin ? { getOrigin: () => options.origin } : { port: 12345 }),
       register: (entry) => {
         route = entry;
         return () => {};
@@ -93,6 +95,27 @@ function mount() {
 test('plugin export shape', () => {
   assert.equal(name, 'music');
   assert.equal(typeof apply, 'function');
+});
+
+test('declares the DSH release range it is built against', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.engines.dsh, /0\.3\.0-rc\.2/, 'engines.dsh must pin the tested DSH floor');
+  assert.equal(pkg.dsh.client.platform, 'web');
+  assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
+});
+
+test('panel URL follows the host origin (DSH 0.3 getOrigin), not a hard-coded port', async () => {
+  const plugin = mount({ origin: 'http://127.0.0.1:59999' });
+  try {
+    const tool = plugin.tools.find((spec) => spec.name === 'music_now_playing');
+    const value = await tool.execute({}, {});
+    assert.equal(value.panelUrl, 'http://127.0.0.1:59999/music/panel');
+    const health = await plugin.call('/music/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.json.ok, true);
+  } finally {
+    plugin.dispose();
+  }
 });
 
 test('mounts, registers 13 tools and serves health', async () => {
